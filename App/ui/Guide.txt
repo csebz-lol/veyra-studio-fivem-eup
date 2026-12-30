@@ -1,0 +1,98 @@
+VEYRA STUDIO    /    Windows x64
+
+Open Veyra.exe with the ui folder beside it. Requires WebView2 Runtime and
+GTA V Legacy. Veyra reads local multiplayer clothing and texture pairs.
+The first collection loads immediately, followed by DLC in the background.
+Use the folder icon to select your install. Game files stay untouched.
+
+WINDOW
+Drag the dark header to move. Double-click to maximize or restore.
+Use the three controls at top right to minimize, restore or close.
+The side panel buttons and diagonal arrows make more space for either view.
+
+ARTWORK
+Select a garment, texture variant and front or back. Add an image with Logo,
+paste a PNG, or drop an image into the studio. Text and Shape also add layers.
+V selects Move. Drag the design on the shirt or texture. Resize by dragging
+a corner, rotate with the circular handle, or use the numbers on the right.
+The magnet snaps in the flat view. Hold Alt to bypass. Shift snaps rotation.
+Use the crosshair at the top of the preview and click the desired location
+to transfer the design over a seam or to the other side of a garment.
+Alt + wheel resizes a selected layer. Shift + wheel rotates it.
+Arrow keys nudge by one pixel. Shift + arrows nudge by ten pixels.
+
+CAMERA
+H selects the hand tool. Drag to pan the preview. Middle-drag also pans.
+Right-drag orbits the model or pans the flat canvas. Scroll to zoom.
+Front, Back and the focus icon reset the framing. Hold the eye button for
+the original appearance. The sun opens lights, backdrops and auto orbit.
+The camera saves a transparent preview PNG from the current viewpoint.
+Studio lighting and background are preview settings, not garment edits.
+
+DESIGN
+T adds editable text. Click the font name to search installed fonts with
+live samples. Try the type presets, tracking, outlines, shadows and colors.
+B paints. E erases on the selected layer. Erasing text or an image turns
+it into painted pixels. Undo to restore the editable object.
+Use the layer eye to hide, padlock to protect, arrows to change order,
+Ctrl D to duplicate and Delete or Backspace to remove. Ctrl Z and Ctrl Y undo and redo.
+Ctrl C copies the selected layer. Choose another shirt and use Ctrl V to
+place the copy. Use Logo or drag and drop to import a new image instead.
+
+FILES
+Changes autosave per variant under %LOCALAPPDATA%\Veyra EUP Studio.
+Ctrl S saves immediately. The first time an older Verya draft is opened,
+it is copied to the new location. Later work stays separate.
+Save as creates a reusable .veyra artwork file. Open design adds its layers
+on top of the current garment. It does not move your camera or load game
+files from a project. Switch to the matching shirt first for exact placement.
+Undo history lasts for the current editing session on that texture.
+
+Export PNG for a flattened image at original resolution. Export YTD for
+uncompressed textures with mipmaps, up to 4096 pixels per side. The FiveM ZIP
+replaces an existing slot for all server players. It creates no new ID.
+Extract the resource and ensure its folder name. Avoid duplicate replacements.
+Check in game. Preview lighting, UV seams, shared materials and transparency
+may differ. The preview uses the first drawable and diffuse texture without
+a character body. Only distribute work you have permission to share.
+
+Uses CodeWalker.Core, WebView2, SharpDX, Three.js and Lucide.
+See notices in ui. No game assets are bundled.
+
+REMOVING ARTWORK
+Use the red trash icon on any unlocked layer or in the 3D preview.
+When typing, press Enter to finish before using Delete. Ctrl Z brings back
+deleted artwork until you change textures. Clear removes only unlocked layers.
+The trash button next to Open design lets you select a saved .veyra project
+and confirm moving it to the Windows Recycle Bin. This leaves your open draft
+and the original GTA files intact.
+
+LIVE PREVIEW
+The garment updates as you drag, rotate, resize and paint. The preview uses a
+fixed texture up to 1024 px on the longest side. Exports keep the source size.
+
+ARTWORK
+Select a logo or text and open Adjust to tune its colors. Open Mask (M)
+to brush away parts of the design without erasing them. X switches between
+hiding and revealing. Use [ and ] to resize the brush. Masks follow artwork
+when it moves. For solid backgrounds, use the cutout control and adjust
+tolerance. It samples the upper-left corner, so check that corner first.
+Drag layers to reorder them. Double-click a layer name to rename it.
+
+FABRIC AND MIRROR
+Use Tint > Recolor fabric to try a light color on a dark garment.
+Mirror reflects strokes across the texture center in 2D and the model's
+local X axis in 3D. Check both sides if the garment has shared UVs.
+
+SNAPSHOTS
+Save a named version before experimenting. Click its eye to preview it,
+then hold the comparison button to see your current design. Restore is
+undoable with Ctrl+Z. Snapshots stay on this computer per garment variant.
+Save an editable project separately to transfer it to another computer.
+
+MULTISELECT
+Ctrl-click artwork in Move mode or Ctrl-click layer rows to toggle them.
+Shift-click a row to select a range. Ctrl+A selects visible unlocked artwork.
+Drag on the model or canvas, scale with corners, or rotate with the handle.
+Use arrows to nudge, Ctrl+D to duplicate, Ctrl+C and Ctrl+V to copy and paste.
+Delete removes selected layers. Ctrl+Z undoes one group action. Esc deselects.

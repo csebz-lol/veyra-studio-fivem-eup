@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Veyra Studio</title>
+<link rel="stylesheet" href="style.css">
+<header id="titlebar"><div class="brand"><img draggable="false" src="bird.png">Veyra</div><span class="tag">STUDIO</span><i></i>
+<button id="project" data-ic="folder-open" title="Import artwork from a Veyra file">Open design</button><input id="projectFile" type="file" accept=".veyra" hidden>
+<button id="trashFile" data-ic="trash-2" title="Move a saved .veyra project to the Recycle Bin"></button><button id="store" data-ic="save" title="Save a reusable layered project">Save as</button>
+<button id="versions" data-ic="history" title="Snapshots of this texture · Ctrl Shift S">Snapshots</button><span id="current">GTA V Legacy</span><div class="grow"></div><span id="saved">Local workspace</span>
+<button id="help" data-ic="keyboard" title="Shortcuts and help"></button><button id="save" data-ic="save" title="Save draft · Ctrl S"></button><button id="export" data-ic="download" class="accent">Export</button>
+<div id="window"><button id="min" data-ic="minus" title="Minimize"></button><button id="max" data-ic="square" title="Maximize or restore"></button><button id="close" data-ic="x" title="Close"></button></div></header>
+<main><aside>
+<div class="row heading"><button id="left" data-ic="panel-left" title="Collapse wardrobe"></button><h2>Wardrobe</h2><span id="count">…</span><div class="grow"></div><button id="fav" data-ic="heart" title="Show favorites"></button></div>
+<div class="search" data-ic="search"><input type="search" id="search" placeholder="Find clothing or DLC"></div>
+<div class="row filters"><select id="gender"><option>Male</option><option>Female</option><option>All</option></select><select id="kind"></select></div>
+<select id="pack"><option value="">All collections</option></select>
+<div id="items"></div>
+<div class="pager row"><button id="prev" data-ic="chevron-left"></button><span id="pn">Indexing…</span><button id="next" data-ic="chevron-right"></button></div>
+<div class="row status"><b></b><span id="scan">Finding GTA V…</span><div class="grow"></div><button id="folder" data-ic="folder-open" title="Change GTA V install folder"></button></div>
+</aside>
+<section>
+<div class="row bar"><div class="row group"><button id="openLeft" data-ic="panel-left" title="Show wardrobe"></button><button id="undo" data-ic="undo-2" title="Undo · Ctrl Z"></button><button id="redo" data-ic="redo-2" title="Redo · Ctrl Y"></button></div>
+<div class="tools row">
+<button data-tool="move" data-ic="mouse-pointer-2" title="Move · V">Move</button>
+<button data-tool="brush" data-ic="brush" title="Brush · B">Brush</button>
+<button data-tool="erase" data-ic="eraser" title="Eraser · E">Eraser</button>
+<button data-tool="text" data-ic="type" title="Add text · T">Text</button>
+<button data-tool="logo" data-ic="image-plus" title="Import logo · L">Logo</button>
+<button data-tool="tint" data-ic="paint-bucket" title="Tint garment">Tint</button>
+<button id="shapes" data-ic="shapes" title="Add a shape">Shape</button><input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+<div class="row group"><button id="snap" data-ic="magnet" title="Snap to center and nearby layers"></button><button id="right" data-ic="panel-right" title="Toggle properties"></button></div></div>
+<div id="views" class="split">
+<div id="modelPane" class="pane"><div class="row panehead"><span data-ic="box">3D preview</span><div class="grow"></div><button id="compare" data-ic="eye" title="Hold to see original"></button><button id="lighting" data-ic="sun" title="Change lighting and background"></button><button id="shot" data-ic="camera" title="Save a transparent model preview"></button><button id="focus3" title="Expand or split view" data-ic="maximize-2"></button></div>
+<div id="scene"><div id="stage"></div><div id="previewtools"><button id="shrink" title="Smaller artwork">−</button><button id="place" title="Place selected art on the garment" data-ic="crosshair"></button><button id="grow" title="Larger artwork">+</button><button id="turn" title="Rotate artwork 15°" data-ic="rotate-cw"></button><button id="remove3" data-ic="trash-2" title="Delete selected layer"></button></div><span id="badge">3D</span><div id="modes"><button id="front">Front</button><button id="back">Back</button><i></i><button id="hand" data-ic="hand" title="Pan camera · H"></button><button id="rotate" data-ic="orbit" title="Drag to orbit"></button><button id="draw" data-ic="mouse-pointer-2" title="Edit on the model"></button><button id="resetCam" data-ic="focus" title="Reset camera"></button></div></div></div>
+<div id="texturePane" class="pane"><div class="row panehead"><span data-ic="square-dashed">Texture</span><select id="variant"></select><div class="grow"></div><button id="uv" title="UV guides" data-ic="grid-2x2"></button><button id="focus2" data-ic="maximize-2" title="Expand or split view"></button></div>
+<div id="surface"><div id="guidex" hidden></div><div id="guidey" hidden></div><div id="canvasBox"><canvas id="flat"></canvas><canvas id="wire"></canvas><div id="box" hidden><div id="spin" data-ic="rotate-cw"></div><b class="nw"></b><b class="ne"></b><b class="se"></b><b class="sw"></b></div></div></div>
+<div class="row zoom"><button id="out" data-ic="minus"></button><button id="fit">100%</button><button id="in" data-ic="plus"></button></div></div>
+<div id="wait">Opening your wardrobe…</div>
+</div>
+<div class="row bottom"><span id="hint"></span><div class="grow"></div><span id="dims"></span></div>
+</section>
+<article>
+<div class="props"><div class="row heading"><h2 id="toolName">Move</h2><div class="grow"></div><span id="toolIcon" data-ic="settings-2"></span></div>
+<div id="empty"><span data-ic="move"></span><strong>Move artwork</strong><p>Select a layer, or add a logo or text to start designing.</p><button id="import" data-ic="image-plus">Add logo</button></div>
+<div id="multiPanel" hidden><p>Drag on the model or texture to move all selected layers. Use the corners to resize and the round handle to rotate.</p><div class="row"><button id="leaveMulti">Edit active layer</button><button onclick="removeSelected()">Delete selected</button></div></div>
+<div id="edit">
+<div id="workspaceTabs"><button id="designTab" class="selected">Design</button><button id="adjustTab">Adjust</button><button id="maskTab">Mask</button></div>
+<div id="adjustPanel" hidden>
+<div class="row"><strong>Color adjustments</strong><div class="grow"></div><button id="resetFx" data-ic="rotate-ccw" title="Reset color"></button></div>
+<div id="sliders"></div><div class="row" id="looks"><button>Mono</button><button>Vivid</button><button>Faded</button></div>
+<button id="replaceImage" data-ic="refresh-ccw">Replace image</button><input id="swapFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+</div>
+<div id="maskPanel" hidden>
+<div class="row"><canvas id="maskThumb" width="100" height="74"></canvas><div><strong>Layer mask</strong><small id="maskState">No mask</small></div></div>
+<div class="row"><button id="conceal" data-ic="eye-off">Hide</button><button id="reveal" data-ic="eye">Reveal</button></div>
+<label class="range">Size<input id="maskSize" type="range" min="1" max="200" value="28"><output id="maskPx">28 px</output></label>
+<div class="row"><button id="invertMask">Invert</button><button id="disableMask">Disable</button><button id="resetMask" title="Clear mask" data-ic="trash-2"></button></div>
+<div id="cutout"><strong>Solid background</strong><label class="range">Tolerance<input id="tol" type="range" min="1" max="180" value="42"><output id="tolVal">42</output></label><button id="cut" data-ic="wand-2">Remove background</button><small>Uses the top-left color and removes matching pixels connected to the edges.</small></div>
+</div>
+<div id="designPanel">
+<div id="fabricPanel" hidden><div class="row"><button id="multiplyTint">Multiply</button><button id="fabricTint">Recolor fabric</button></div><small>Recolor preserves the original shading and can lighten dark fabric.</small></div>
+<div id="textControls" hidden><input type="text" id="word" value="VEYRA" maxlength="80"><button id="fonts" data-ic="type">Browse fonts</button><select hidden id="font"><option>Arial Black</option><option>Impact</option><option>Georgia</option><option>Segoe UI</option><option>Consolas</option></select><div class="row textstyle"><button id="bold" data-ic="bold" title="Bold"></button><button id="italic" data-ic="italic" title="Italic"></button><button id="underline" data-ic="underline" title="Underline"></button><select id="preset" title="Type presets"><option value="">Styles</option><option>Varsity</option><option>Utility</option><option>Speed</option><option>Classic</option></select></div>
+<label class="range">Tracking<input id="track" type="range" min="-8" max="35" value="0"><output id="trackVal"></output></label>
+<div class="row"><label class="range">Outline<input id="stroke" type="range" min="0" max="16" value="0"></label><input id="strokeColor" type="color" value="#10141a"></div></div>
+<div id="transform">
+<div class="row nums"><label>X<input type="number" id="posX"></label><label>Y<input type="number" id="posY"></label></div>
+<div class="row nums"><label>W<input type="number" min="1" id="width"></label><label>H<input type="number" min="1" id="height"></label></div>
+<div class="row nums"><label>°<input type="number" id="angle"></label><button id="flip" data-ic="flip-horizontal-2" title="Mirror horizontally"></button><button id="flipY" data-ic="flip-vertical-2" title="Mirror vertically"></button><button id="center" data-ic="crosshair" title="Center on texture"></button></div>
+</div>
+<div id="effects" class="row"><select id="blend" title="Layer blending"><option value="source-over">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="overlay">Overlay</option><option value="soft-light">Soft light</option><option value="difference">Difference</option></select><button id="shadow">Shadow</button></div><div id="colors"><div class="row"><strong>Color</strong><div class="grow"></div><button id="sample" data-ic="pipette" title="Sample a color from the screen"></button><input id="hex" maxlength="7" value="#885BFF"><input id="color" type="color" value="#885bff"></div><div id="palette"></div></div>
+<div id="brushExtras" hidden><button id="mirror" data-ic="flip-horizontal-2">Mirror strokes</button><small>Mirrors across the garment in 3D or the texture midpoint in 2D.</small></div>
+<label id="sizeControl" class="range">Size<input id="size" type="range" min="1" max="160" value="12"><output id="sizeVal">12 px</output></label>
+<label id="opacityControl" class="range">Opacity<input id="opacity" type="range" min="1" max="100" value="100"><output id="opVal">100%</output></label>
+</div></div></div>
+<div class="row heading"><h2>Layers</h2><span id="num"></span><div class="grow"></div><button id="selectAllArt" title="Select all artwork · Ctrl A · Ctrl-click to toggle layers">All</button><button id="clearDesign" title="Clear unlocked artwork on this texture">Clear</button><button id="reuse" data-ic="clipboard-paste" title="Paste the copied artwork"></button><button id="new" data-ic="plus" title="New paint layer"></button></div>
+<div id="layers"></div>
+<div class="row actions"><button id="up" data-ic="arrow-up" title="Bring forward"></button><button id="down" data-ic="arrow-down" title="Send backward"></button><button id="copy" data-ic="copy" title="Duplicate · Ctrl D"></button><div class="grow"></div><button id="stash" data-ic="clipboard-paste" title="Copy artwork to another garment"></button><button id="lock" data-ic="lock" title="Lock or unlock layer"></button><button id="remove" data-ic="trash-2" title="Delete layer · Del"></button></div>
+</article></main>
+<dialog id="fontDialog"><div class="row"><h2>Typeface library</h2><span id="fontCount"></span><div class="grow"></div><button data-ic="x" onclick="this.closest('dialog').close()"></button></div><input id="fontFilter" placeholder="Search installed fonts"><div id="fontGrid"></div></dialog>
+<dialog id="shapeDialog"><div class="row"><h2>Shapes</h2><div class="grow"></div><button data-ic="x" onclick="this.closest('dialog').close()"></button></div><div id="shapeGrid"></div></dialog>
+<dialog id="lightDialog"><div class="row"><h2>Preview studio</h2><div class="grow"></div><button data-ic="x" onclick="this.closest('dialog').close()"></button></div><div id="rigs"></div><label class="range">Light<input id="light" type="range" min="20" max="190" value="100"></label><div class="row"><label>Backdrop <input id="backdrop" type="color" value="#384b5c"></label><div class="grow"></div><button id="spinModel" data-ic="rotate-3d">Auto orbit</button></div></dialog>
+<dialog id="renameDialog"><form id="renameForm"><h2>Rename layer</h2><input id="newName" maxlength="64"><div class="row"><button type="button" onclick="this.closest('dialog').close()">Cancel</button><button type="submit" class="accent">Rename</button></div></form></dialog><dialog id="versionDialog"><div class="row"><h2>Snapshots</h2><div class="grow"></div><button data-ic="x" onclick="this.closest('dialog').close()"></button></div>
+<p id="versionTitle"></p><form class="row" id="versionForm"><input id="versionName" maxlength="60" placeholder="Name this version"><button type="submit" class="accent" data-ic="plus">Capture</button></form>
+<div id="versionPreview" hidden><div class="row"><strong id="previewName"></strong><div class="grow"></div><button id="holdCurrent">Hold for current</button><button id="closePreview" data-ic="x" title="Close preview"></button></div><canvas id="versionCanvas"></canvas></div><div id="gallery"></div><small>Stored on this PC for this texture. Use Save as to keep a portable copy.</small></dialog>
+<div id="toast" hidden></div>
+<dialog id="clearDialog"><h2>Clear this design?</h2><p>All unlocked artwork on this texture will be removed. Locked layers and the original garment will stay.</p><div class="row"><div class="grow"></div><button onclick="this.closest('dialog').close()">Cancel</button><button id="clearConfirm">Clear artwork</button></div></dialog>
+<dialog id="exports"><div class="row"><h2>Export design</h2><div class="grow"></div><button onclick="this.closest('dialog').close()" data-ic="x"></button></div>
+<button data-mode="zip">FiveM replacement · ZIP<small>Overrides this existing texture slot. No new clothing ID.</small></button>
+<button data-mode="ytd">GTA texture · YTD<small>Ready to use in your own clothing resource.</small></button>
+<button data-mode="png">Image · PNG<small>Full resolution with your artwork applied.</small></button></dialog>
+<dialog id="shortcuts"><div class="row"><h2>Studio shortcuts</h2><div class="grow"></div><button onclick="this.closest('dialog').close()" data-ic="x"></button></div>
+<p>Ctrl-click to toggle layers. Shift-click a range. Ctrl A selects all visible, unlocked artwork. Esc clears the selection.</p><p>M &nbsp; Mask · X &nbsp; Switch hide/reveal · Ctrl Shift S &nbsp; Snapshots</p><p>Double-click a layer name to rename it. Drag rows to reorder. Press [ or ] to resize your brush.</p><p>Choose Tint and Recolor fabric to repaint a dark shirt. Use Adjust for color changes and Mask for reversible hiding on individual layers.</p><p>H &nbsp; Pan camera · Right-drag to orbit · Middle-drag to pan</p><p>Alt + wheel resizes artwork. Shift + wheel rotates it. Use the crosshair in the preview to place artwork on the other side.</p><p>Ctrl C / V copies a layer across garments. Save as stores a layered .veyra file. Open design adds its layers to the current garment.</p><p>V &nbsp; Move artwork &nbsp; · &nbsp; B &nbsp; Brush &nbsp; · &nbsp; E &nbsp; Eraser</p><p>L &nbsp; Import logo &nbsp; · &nbsp; T &nbsp; Text &nbsp; · &nbsp; Ctrl V &nbsp; Paste image</p><p>Arrow keys &nbsp; Nudge &nbsp; · &nbsp; Shift &nbsp; Move 10 px</p><p>Ctrl D &nbsp; Duplicate &nbsp; · &nbsp; Delete or Backspace &nbsp; Remove layer</p><p>Ctrl Z / Y &nbsp; Undo / Redo &nbsp; · &nbsp; Ctrl S &nbsp; Save</p><p>Mouse wheel zooms. Right-drag rotates the garment or pans the texture. Drag a corner to resize and the round handle to rotate.</p></dialog>
+<script src="three.min.js"></script><script src="icons.js"></script><script src="selection.js"></script><script src="app.js"></script><script src="studio.js"></script><script src="pro.js"></script></html>

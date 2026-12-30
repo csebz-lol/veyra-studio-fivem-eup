@@ -1,0 +1,17 @@
+/Release/
+/Live-backup/
+/App/*.py
+**/bin/
+**/obj/
+.vs/
+*.user
+*.zip
+*.exe
+*.veyra
+*.rpf
+*.ytd
+*.ydd
+*.ymap
+*.log
+.env*
+/Veyra-preview.png
