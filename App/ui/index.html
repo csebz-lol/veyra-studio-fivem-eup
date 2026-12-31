@@ -82,7 +82,8 @@
 <div id="toast" hidden></div>
 <dialog id="clearDialog"><h2>Clear this design?</h2><p>All unlocked artwork on this texture will be removed. Locked layers and the original garment will stay.</p><div class="row"><div class="grow"></div><button onclick="this.closest('dialog').close()">Cancel</button><button id="clearConfirm">Clear artwork</button></div></dialog>
 <dialog id="exports"><div class="row"><h2>Export design</h2><div class="grow"></div><button onclick="this.closest('dialog').close()" data-ic="x"></button></div>
-<button data-mode="zip">FiveM replacement · ZIP<small>Overrides this existing texture slot. No new clothing ID.</small></button>
+<button data-mode="zip">FiveM replacement · ZIP<small>Clothing model and texture. Replaces this slot, so it looks like the preview. No new clothing ID.</small></button>
+<button data-mode="texture">FiveM texture only · ZIP<small>Only if your server uses the original GTA model in this slot.</small></button>
 <button data-mode="ytd">GTA texture · YTD<small>Ready to use in your own clothing resource.</small></button>
 <button data-mode="png">Image · PNG<small>Full resolution with your artwork applied.</small></button></dialog>
 <dialog id="shortcuts"><div class="row"><h2>Studio shortcuts</h2><div class="grow"></div><button onclick="this.closest('dialog').close()" data-ic="x"></button></div>

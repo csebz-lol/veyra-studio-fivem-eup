@@ -192,6 +192,16 @@ class Studio : Form {
   if(read.Name!=t.Name||!DDSIO.GetPixels(read,0).AsSpan().SequenceEqual(t.Data.FullData.AsSpan(0,t.Width*t.Height*4)))throw new Exception("Texture verification failed.");
   return bytes;
  }
+ byte[] Model(string path){
+  var e=gameFiles[path];
+  var raw=e.File.ExtractFile(e)??throw new Exception("Cannot read the clothing model.");
+  var bytes=ResourceBuilder.AddResourceHeader(e,ResourceBuilder.Compress(raw));
+  var check=new YddFile();check.Load(bytes);
+  var original=RpfFile.GetFile<YddFile>(e);
+  int Count(YddFile y)=>y.Drawables.Sum(d=>d.DrawableModels.High.Sum(m=>m.Geometries.Sum(g=>(int)g.VertexData.VertexCount)));
+  if(Count(check)==0||Count(check)!=Count(original))throw new Exception("Model verification failed.");
+  return bytes;
+ }
  object Mesh(string path){
   var y=RpfFile.GetFile<YddFile>(gameFiles[path]);
   var parts=new List<object>();
@@ -290,12 +300,13 @@ class Studio : Form {
    }
    if(cmd=="export"){
     var mode=m.GetProperty("mode").GetString();
-    var ext=mode=="png"?"png":mode=="zip"?"zip":"ytd";
+    bool resource=mode is "zip" or "texture";
+    var ext=mode=="png"?"png":resource?"zip":"ytd";
     var name=it.name.Split('^')[0]+"^"+Path.GetFileNameWithoutExtension(path);
-    if(mode=="zip"&&!name.StartsWith("mp_",StringComparison.OrdinalIgnoreCase))throw new Exception("FiveM export requires a filename with its original mp_ prefix. Use YTD instead.");
+    if(resource&&!name.StartsWith("mp_",StringComparison.OrdinalIgnoreCase))throw new Exception("FiveM export requires a filename with its original mp_ prefix. Use YTD instead.");
     var output=Path.Combine(data,"test."+ext);
     if(!test){
-     using var dialog=new SaveFileDialog{FileName=(mode=="zip"?"veyra_"+it.kind+"_"+it.key[..5].ToLower():name)+"."+ext,Filter=$"{ext.ToUpper()}|*.{ext}",InitialDirectory=desktop};
+     using var dialog=new SaveFileDialog{FileName=(resource?"veyra_"+it.kind+"_"+it.key[..5].ToLower():name)+"."+ext,Filter=$"{ext.ToUpper()}|*.{ext}",InitialDirectory=desktop};
      if(dialog.ShowDialog(this)!=DialogResult.OK){Reply(null);return;}
      output=dialog.FileName;
      if(output.StartsWith(gta+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||!Path.GetExtension(output).Equals("."+ext,StringComparison.OrdinalIgnoreCase))throw new Exception("Save outside the game folder with the selected file extension.");
@@ -303,12 +314,14 @@ class Studio : Form {
     var png=Decode(m.GetProperty("png").GetString()!);
     await Task.Run(()=>{
      var bytes=mode=="png"?png:Encode(path,png);
-     if(mode=="zip"){
+     if(resource){
       using var mem=new MemoryStream();
       using(var zip=new ZipArchive(mem,ZipArchiveMode.Create,true)){
        var root="veyra_"+it.kind+"_"+it.key[..5].ToLower()+"/";
        using(var sw=new StreamWriter(zip.CreateEntry(root+"fxmanifest.lua").Open()))sw.WriteLine("fx_version 'cerulean'\ngame 'gta5'");
        using(var stream=zip.CreateEntry(root+"stream/"+name+".ytd").Open())stream.Write(bytes);
+       // The server may already stream another model in this slot, so ship the one the design was made on.
+       if(mode=="zip")using(var stream=zip.CreateEntry(root+"stream/"+it.name+".ydd").Open())stream.Write(Model(it.path));
       }
       bytes=mem.ToArray();
      }

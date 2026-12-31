@@ -51,6 +51,10 @@ Undo history lasts for the current editing session on that texture.
 Export PNG for a flattened image at original resolution. Export YTD for
 uncompressed textures with mipmaps, up to 4096 pixels per side. The FiveM ZIP
 replaces an existing slot for all server players. It creates no new ID.
+It includes the clothing model, because another clothing pack on the server may
+use a different model in the same slot. That would put the artwork in the wrong
+place. Every texture in the slot then uses this model. Start the resource after
+other clothing packs. Texture only leaves the server's current model in place.
 Extract the resource and ensure its folder name. Avoid duplicate replacements.
 Check in game. Preview lighting, UV seams, shared materials and transparency
 may differ. The preview uses the first drawable and diffuse texture without
