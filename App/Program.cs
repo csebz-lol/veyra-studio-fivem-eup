@@ -171,9 +171,12 @@ class Studio : Form {
  byte[] Encode(string path,byte[] png){
   var y=ReadTex(path);var t=y.TextureDict.Textures.data_items[0];
   using var source=new MemoryStream(png);using var img=new Bitmap(source);
-  if(img.Width!=t.Width||img.Height!=t.Height||img.Width>4096||img.Height>4096)throw new Exception("Export requires the original size, up to 4096 px.");
+  // The editor exports a whole multiple of the source size, so UVs stay aligned.
+  int factor=img.Width/t.Width;
+  if(factor<1||img.Width!=t.Width*factor||img.Height!=t.Height*factor||img.Width>4096||img.Height>4096)throw new Exception("Export requires a multiple of the original size, up to 4096 px.");
+  bool compress=img.Width%4==0&&img.Height%4==0;
   using var raw=new MemoryStream();
-  int w=img.Width,h=img.Height,levels=0;
+  int w=img.Width,h=img.Height,levels=0;var top=Array.Empty<byte>();
   do{
    using var mip=new Bitmap(w,h,PixelFormat.Format32bppArgb);
    using(var g=Graphics.FromImage(mip)){
@@ -183,13 +186,20 @@ class Studio : Form {
     g.DrawImage(img,new Rectangle(0,0,w,h),0,0,img.Width,img.Height,GraphicsUnit.Pixel,attrs);
    }
    var bits=mip.LockBits(new Rectangle(0,0,w,h),ImageLockMode.ReadOnly,mip.PixelFormat);
-   var block=new byte[w*h*4];Marshal.Copy(bits.Scan0,block,0,block.Length);mip.UnlockBits(bits);raw.Write(block);
+   var block=new byte[w*h*4];Marshal.Copy(bits.Scan0,block,0,block.Length);mip.UnlockBits(bits);
+   if(levels==0)top=block;
+   raw.Write(compress?Dxt5.Encode(block,w,h):block);
    levels++;w/=2;h/=2;
-  }while(w>=4&&h>=4&&levels<Math.Max(1,(int)t.Levels));
-  t.Format=TextureFormat.D3DFMT_A8R8G8B8;t.Stride=(ushort)(t.Width*4);t.Levels=(byte)levels;t.Data.FullData=raw.ToArray();
+  }while(w>=4&&h>=4&&(!compress||w%4==0&&h%4==0));
+  t.Width=(ushort)img.Width;t.Height=(ushort)img.Height;
+  t.Format=compress?TextureFormat.D3DFMT_DXT5:TextureFormat.D3DFMT_A8R8G8B8;t.Stride=(ushort)(compress?t.Width:t.Width*4);t.Levels=(byte)levels;t.Data.FullData=raw.ToArray();
   var bytes=y.Save();var check=new YtdFile();check.Load(bytes);
   var read=check.TextureDict.Textures.data_items[0];
-  if(read.Name!=t.Name||!DDSIO.GetPixels(read,0).AsSpan().SequenceEqual(t.Data.FullData.AsSpan(0,t.Width*t.Height*4)))throw new Exception("Texture verification failed.");
+  var pixels=DDSIO.GetPixels(read,0);
+  if(read.Name!=t.Name||read.Width!=img.Width||read.Height!=img.Height||pixels.Length!=top.Length)throw new Exception("Texture verification failed.");
+  double error=0;for(int i=0;i<top.Length;i++){double d=pixels[i]-top[i];error+=d*d;}
+  if(test)File.AppendAllText(LogFile,$"TEXTURE {read.Width}x{read.Height} {read.Format} mips {read.Levels} rms {Math.Sqrt(error/top.Length):0.00} bytes {bytes.Length}\n");
+  if(Math.Sqrt(error/top.Length)>(compress?6:0))throw new Exception("Texture verification failed.");
   return bytes;
  }
  byte[] Model(string path){

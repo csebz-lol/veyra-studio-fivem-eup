@@ -113,10 +113,10 @@ async function load(a,v){
    let old=crop(paint);if(old)layers.push(old)
   }
   sel=layers.length-1
-  $('dims').textContent=flat.width+' × '+flat.height
+  $('dims').textContent=flat.width+' × '+flat.height+(hd()>1?'  ·  Exports '+flat.width*hd()+' × '+flat.height*hd():'')
   undo=[];redo=[];zoom=scale=1;panX=panY=pitch=yaw=0;fit();composite()
   $('saved').textContent=(result.paint||result.layers)?'Saved locally':'Original texture'
-  try{parts=await api('mesh',o);setupPreview();object=model(parts,live);object.tex.generateMipmaps=false;object.tex.minFilter=THREE.LinearFilter;scene.add(object.group);composite();guides();$('badge').textContent='3D'}catch(e){parts=[];$('badge').textContent='3D unavailable';fail(e)}
+  try{parts=await api('mesh',o);setupPreview();object=model(parts,live);object.tex.anisotropy=gl.capabilities.getMaxAnisotropy();scene.add(object.group);composite();guides();$('badge').textContent='3D'}catch(e){parts=[];$('badge').textContent='3D unavailable';fail(e)}
   ready=true;$('wait').hidden=true;pick('move');if(cur()&&cur().x<flat.width/2&&item.kind==='jbib')$('back').click()
  }catch(e){$('wait').textContent=e.message;fail(e)}finally{loading=false;$('variant').disabled=false}
 }
@@ -130,7 +130,7 @@ async function save(){
 }
 $('save').onclick=()=>save().catch(fail)
 $('export').onclick=()=>{if(ready&&!drag){composite();$('exports').showModal()}}
-for(let b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{$('exports').close();try{let result=await api('export',{mode:b.dataset.mode,i:item.i,v:variant,png:flat.toDataURL()});if(result)toast('Saved '+result)}catch(e){fail(e)}}
+for(let b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{$('exports').close();try{let result=await api('export',{mode:b.dataset.mode,i:item.i,v:variant,png:exportImage().toDataURL()});if(result)toast('Saved '+result)}catch(e){fail(e)}}
 $('folder').onclick=async()=>{if(dirty)await save();await api('folder')}
 function zoomBy(f){zoom=Math.min(8,Math.max(.5,zoom*f));fit()}
 $('in').onclick=()=>zoomBy(1.25);$('out').onclick=()=>zoomBy(.8);$('fit').onclick=()=>{panX=panY=0;zoom=1;fit()}
@@ -150,14 +150,20 @@ function locate(e,is3){
 }
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
 const rad=a=>a*Math.PI/180
+// GTA's textures are often only 512 px. Artwork keeps the source coordinates but is drawn larger for export.
+const hd=()=>Math.max(1,Math.floor(2048/Math.max(flat.width,flat.height)))
+function exportImage(){
+ const k=hd(),c=raster(flat.width*k,flat.height*k),g=c.getContext('2d')
+ g.scale(k,k);renderArtwork(g);return c
+}
 const raster=(w,h)=>{let c=canvas();c.width=w;c.height=h;return c}
-function crop(c){
+function crop(c,k=1){
  let w=c.width,h=c.height,d=c.getContext('2d').getImageData(0,0,w,h).data
  let x1=w,y1=h,x2=-1,y2=-1
  for(let j=3;j<d.length;j+=4)if(d[j]){let n=j>>2,x=n%w,y=Math.floor(n/w);x1=Math.min(x,x1);x2=Math.max(x,x2);y1=Math.min(y,y1);y2=Math.max(y,y2)}
  if(x2<0)return null
  let img=raster(x2-x1+1,y2-y1+1);img.getContext('2d').drawImage(c,-x1,-y1)
- return layer('paint','Artwork',img,img.width,img.height,x1+img.width/2,y1+img.height/2)
+ return layer('paint','Artwork',img,img.width/k,img.height/k,(x1+img.width/2)/k,(y1+img.height/2)/k)
 }
 function layer(type,name,img,w,h,x,y){return {type,name,img,w,h,x,y,angle:0,flip:false,alpha:1,visible:true}}
 // Committed raster layers are immutable. Reuse their encoding on transform-only saves.
@@ -192,13 +198,13 @@ function renderLayer(c,l){
 const live=canvas(),liveCtx=live.getContext('2d')
 let pendingFrame=0
 function setupPreview(){
- const k=Math.min(2,1024/Math.max(flat.width,flat.height))
+ const k=Math.min(hd(),2048/Math.max(flat.width,flat.height))
  live.width=Math.max(1,Math.round(flat.width*k))
  live.height=Math.max(1,Math.round(flat.height*k))
  liveCtx.setTransform(live.width/flat.width,0,0,live.height/flat.height,0,0)
 }
 function renderArtwork(c,original=false){
- c.clearRect(0,0,flat.width,flat.height);c.drawImage(base,0,0)
+ c.imageSmoothingQuality='high';c.clearRect(0,0,flat.width,flat.height);c.drawImage(base,0,0)
  if(!original)for(let l of layers)renderLayer(c,l)
 }
 function composite(){
@@ -356,8 +362,8 @@ async function importFile(file){
  if(!file||!ready)return
  let url=URL.createObjectURL(file)
  try{
-  let im=await image(url),k=Math.min(1,2048/Math.max(im.width,im.height)),c=raster(Math.max(1,im.width*k),Math.max(1,im.height*k))
-  c.getContext('2d').drawImage(im,0,0,c.width,c.height)
+  let im=await image(url),k=Math.min(1,2048/Math.max(im.width,im.height)),c=raster(Math.max(1,im.width*k),Math.max(1,im.height*k)),g=c.getContext('2d')
+  g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height)
   let w=Math.min(flat.width*.23,flat.height*.38*c.width/c.height)
   add(layer('logo',file.name.replace(/\.[^.]+$/,''),c,w,w*c.height/c.width,...placement()))
  }catch{toast('Choose a PNG, JPEG or WebP image.')}finally{URL.revokeObjectURL(url)}
@@ -419,11 +425,12 @@ function drawSegment(pt,prev){
  liveUpdate()
 }
 function beginStroke(pt){
- let l=cur(),im=raster(flat.width,flat.height),c=im.getContext('2d',{willReadFrequently:true})
+ let l=cur(),k=hd(),im=raster(flat.width*k,flat.height*k),c=im.getContext('2d',{willReadFrequently:true})
+ c.scale(k,k);c.imageSmoothingQuality='high'
  if(l?.locked&&tool==='erase'){toast('Layer locked');return false}
  if(tool==='erase'&&(!l||!l.img||!l.visible)){toast('Select an artwork layer first');return false}
  mark()
- let a=layer('paint','Brush',im,im.width,im.height,im.width/2,im.height/2)
+ let a=layer('paint','Brush',im,flat.width,flat.height,flat.width/2,flat.height/2)
  if(tool==='erase'||(l?.type==='paint'&&!hasEffects(l)&&!l.locked&&l.visible&&l.alpha===brushAlpha)){
   renderLayer(c,{...l,alpha:1});a.alpha=l.alpha;layers[sel]=a
  }else{a.alpha=brushAlpha;sel=layers.push(a)-1}
@@ -492,7 +499,7 @@ for(let el of [flat,gl.domElement,...$('box').children]){
   if(!drag)return
   let d=drag;drag=null;hideGuides()
   if(d.c){
-   let a=crop(d.c.canvas)
+   let a=crop(d.c.canvas,hd())
    if(a){a.alpha=cur().alpha;a.name='Brush';layers[sel]=a}
    else{layers.splice(sel,1);sel=layers.length-1}
   }
@@ -585,7 +592,11 @@ async function selfTest(){
  edit(l=>{l.x=original;l.angle=-6;l.color='#6032b0';redrawText(l)})
  await save();let result=await api('texture',{i:item.i,v:0});let data=await restore(JSON.parse(result.layers))
  verify(data.length===1&&data[0].angle===-6&&data[0].img.width===cur().img.width,'draft')
- await api('export',{mode:'zip',i:item.i,v:0,png:flat.toDataURL()})
+ {const k=hd(),big=exportImage();verify(k>1&&big.width===flat.width*k&&live.width===big.width,'HD export size')
+ await api('export',{mode:'zip',i:item.i,v:0,png:big.toDataURL()})
+ pick('brush');at(flat,14,2);const s=cur();verify(Math.abs(s.img.width-s.w*k)<.01&&s.w<flat.width/2,'HD brush');$('undo').click();pick('move')
+ await api('test',{s:'HD EXPORT AND BRUSH OK'})}
+ $('exports').showModal();verify($('exports').scrollWidth<=$('exports').clientWidth,'export dialog overflow');await api('test',{s:'EXPORT DIALOG OK'});$('exports').close()
  $('copy').click();$('layers').querySelector('.deleteLayer').click()
  verify(layers.length===1,'layer row delete')
  $('undo').click();verify(layers.length===2,'restore deleted')

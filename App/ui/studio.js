@@ -89,7 +89,7 @@ function redrawText(l){
  let im=raster(1,1),c=im.getContext('2d')
  function style(){c.font=(l.italic?'italic ':'')+(l.bold===false?'':'bold ')+'110px "'+l.font.replace(/["\\]/g,'')+'"';c.letterSpacing=(l.track||0)+'px';c.textBaseline='middle';c.textAlign='center';c.lineJoin='round'}
  style()
- let width=Math.ceil(c.measureText(l.name).width)+54,ratio=Math.min(1,4096/width)
+ let width=Math.ceil(c.measureText(l.name).width)+54,ratio=Math.min(3,4096/width)
  im.width=Math.ceil(width*ratio);im.height=Math.ceil(164*ratio);c.scale(ratio,ratio);style()
  if(l.stroke){c.lineWidth=2*l.stroke;c.strokeStyle=l.strokeColor||'#10141a';c.strokeText(l.name,width/2,80)}
  c.fillStyle=l.color;c.fillText(l.name,width/2,80)
@@ -137,7 +137,7 @@ $('fonts').onclick=async()=>{await fontReady;$('fontFilter').value='';fontList()
 $('fontFilter').oninput=fontList
 const patterns=['Circle','Square','Star','Triangle','Diamond','Shield','Stripe','Cross','Hexagon']
 function redrawShape(l){
- let c=raster(512,512),g=c.getContext('2d');g.fillStyle=l.color;g.beginPath()
+ let c=raster(1024,1024),g=c.getContext('2d');g.scale(2,2);g.fillStyle=l.color;g.beginPath()
  if(l.name==='Circle')g.arc(256,256,254,0,Math.PI*2)
  else if(l.name==='Square'||l.name==='Stripe')g.rect(0,0,512,512)
  else if(l.name==='Cross'){g.rect(176,0,160,512);g.rect(0,176,512,160)}

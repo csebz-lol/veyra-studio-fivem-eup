@@ -48,8 +48,11 @@ on top of the current garment. It does not move your camera or load game
 files from a project. Switch to the matching shirt first for exact placement.
 Undo history lasts for the current editing session on that texture.
 
-Export PNG for a flattened image at original resolution. Export YTD for
-uncompressed textures with mipmaps, up to 4096 pixels per side. The FiveM ZIP
+Exports are HD. Small GTA textures are enlarged to about 2048 pixels, so logos
+and text stay sharp. Use logos that are at least 1000 pixels wide. Brush strokes
+saved in versions before 1.0.3 keep their old, softer resolution.
+Export PNG for a flattened image. Export YTD for a compressed DXT5 texture with
+mipmaps. The FiveM ZIP
 replaces an existing slot for all server players. It creates no new ID.
 It includes the clothing model, because another clothing pack on the server may
 use a different model in the same slot. That would put the artwork in the wrong
@@ -73,7 +76,7 @@ and the original GTA files intact.
 
 LIVE PREVIEW
 The garment updates as you drag, rotate, resize and paint. The preview uses a
-fixed texture up to 1024 px on the longest side. Exports keep the source size.
+same HD texture size as the export.
 
 ARTWORK
 Select a logo or text and open Adjust to tune its colors. Open Mask (M)
