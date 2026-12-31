@@ -17,7 +17,7 @@ If prompted, choose the GTA V Legacy directory containing `GTA5.exe` and `x64v.r
 1. Choose a garment and texture variant. Add a logo or text.
 2. Press **V** and drag the artwork on the texture or model. Ctrl-click to select multiple layers, or Shift-click a range in the layer list.
 3. Use **Mask** to hide or reveal details. Save a snapshot to compare variations.
-4. Save an editable `.veyra` project. Export a PNG, YTD, or FiveM ZIP. The FiveM ZIP includes the clothing model and texture, and replaces an existing slot. Start it after other clothing packs.
+4. Save an editable `.veyra` project. Export a PNG, YTD, or FiveM resource. **New clothing item** adds the design without replacing anything. **Replace GTA clothing** swaps one texture slot. Choose your server's `resources` folder to see which slots other packs already use.
 
 See the [studio guide](App/ui/Guide.txt) for shortcuts and the [design notes](Design-research.md) for the roadmap.
 

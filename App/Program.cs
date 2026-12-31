@@ -110,6 +110,7 @@ class Studio : Form {
  bool initialized;
  bool closing;
  static readonly Regex garment=new(@"^(?<kind>p_head|p_eyes|p_ears|p_lwrist|p_rwrist|jbib|lowr|hand|berd|teef|task|feet|accs|uppr|decl|hair|head|p_ear|p_misc)_(?<num>\d{3,4})(?:_[a-z])?$",RegexOptions.IgnoreCase);
+ readonly Dictionary<string,RpfFileEntry> records=new(StringComparer.OrdinalIgnoreCase);
  void InitGame(){
   if(initialized)return;
   var ini=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FiveM","FiveM.app","CitizenFX.ini");
@@ -131,6 +132,7 @@ class Studio : Form {
   var source=name=="x64v.rpf"?"Base game":name.Split('\\')[3];
   void Collect(RpfFile f){
    if(f.AllEntries==null)return;
+   foreach(var e in f.AllEntries.OfType<RpfFileEntry>())if(e.NameLower.EndsWith(".ymt")&&e.NameLower.Contains("_freemode_01"))records.TryAdd(Path.GetFileNameWithoutExtension(e.NameLower),e);
    var files=f.AllEntries.OfType<RpfResourceFileEntry>().Where(x=>x.Path.Contains("freemode_01",StringComparison.OrdinalIgnoreCase)&&(x.NameLower.EndsWith(".ydd")||x.NameLower.EndsWith(".ytd")));
    foreach(var group in files.GroupBy(x=>Path.GetDirectoryName(x.Path)!)){
     string ped=Path.GetFileName(group.Key).ToLowerInvariant();
@@ -158,9 +160,18 @@ class Studio : Form {
   if(t.Width<1||t.Height<1||t.Width>8192||t.Height>8192)throw new Exception("Unsupported texture size.");
   return y;
  }
- string Picture(string path,int thumb=0){
+ readonly Dictionary<string,bool> palettes=new();
+ // Palette shaders read the texture's alpha as a colour index, not as transparency.
+ bool UsesPalette(string model){
+  if(palettes.TryGetValue(model,out var known))return known;
+  var shaders=RpfFile.GetFile<YddFile>(gameFiles[model]).Drawables.SelectMany(d=>d.ShaderGroup?.Shaders?.data_items??[]).ToArray();
+  return palettes[model]=shaders.Length>0&&shaders.All(s=>s.ParametersList?.Hashes?.Any(h=>h.ToString().Equals("texturesamplerdiffpal",StringComparison.OrdinalIgnoreCase))==true);
+ }
+ string Picture(string model,string path,int thumb=0){
   var t=ReadTex(path).TextureDict.Textures.data_items[0];
   var pixels=DDSIO.GetPixels(t,0);
+  // Solid pixels keep the colours shown in the editor. Otherwise the game recolours them per texture slot.
+  if(UsesPalette(model))for(int i=3;i<pixels.Length;i+=4)if(pixels[i]>=32)pixels[i]=255;
   using var bmp=new Bitmap(t.Width,t.Height,PixelFormat.Format32bppArgb);
   var b=bmp.LockBits(new Rectangle(0,0,t.Width,t.Height),ImageLockMode.WriteOnly,bmp.PixelFormat);
   try{Marshal.Copy(pixels,0,b.Scan0,t.Width*t.Height*4);}finally{bmp.UnlockBits(b);}
@@ -168,7 +179,7 @@ class Studio : Form {
   if(thumb>0){using var small=new Bitmap(bmp,thumb,thumb);small.Save(ms,ImageFormat.Png);}else bmp.Save(ms,ImageFormat.Png);
   return "data:image/png;base64,"+Convert.ToBase64String(ms.ToArray());
  }
- byte[] Encode(string path,byte[] png){
+ byte[] Encode(string path,byte[] png,string? rename=null){
   var y=ReadTex(path);var t=y.TextureDict.Textures.data_items[0];
   using var source=new MemoryStream(png);using var img=new Bitmap(source);
   // The editor exports a whole multiple of the source size, so UVs stay aligned.
@@ -191,6 +202,10 @@ class Studio : Form {
    raw.Write(compress?Dxt5.Encode(block,w,h):block);
    levels++;w/=2;h/=2;
   }while(w>=4&&h>=4&&(!compress||w%4==0&&h%4==0));
+  if(rename!=null){
+   t.Name=rename;t.NameHash=JenkHash.GenHash(rename.ToLowerInvariant());
+   y.TextureDict.BuildFromTextureList([t]);
+  }
   t.Width=(ushort)img.Width;t.Height=(ushort)img.Height;
   t.Format=compress?TextureFormat.D3DFMT_DXT5:TextureFormat.D3DFMT_A8R8G8B8;t.Stride=(ushort)(compress?t.Width:t.Width*4);t.Levels=(byte)levels;t.Data.FullData=raw.ToArray();
   var bytes=y.Save();var check=new YtdFile();check.Load(bytes);
@@ -225,6 +240,57 @@ class Studio : Form {
    parts.Add(new{pos,uv,idx=g.IndexBuffer.Indices});
   }
   return parts;
+ }
+ static readonly Regex resourceName=new(@"^[a-z][a-z0-9_]{2,23}$");
+ string ServerFile=>Path.Combine(data,"server.txt");
+ string Server(){var s=File.Exists(ServerFile)?File.ReadAllText(ServerFile):"";return Directory.Exists(s)?s:"";}
+ // Find streamed files that already use this item, so an export does not clash with them.
+ object ServerCheck(Item it){
+  var root=Server();if(root=="")return new{root,used=Array.Empty<object>(),model=""};
+  string ped=it.name.Split('^')[0],number=garment.Match(it.name.Split('^')[1]).Groups["num"].Value;
+  var pattern=new Regex("^"+Regex.Escape(ped+"^"+it.kind+"_diff_"+number+"_")+"([a-z])(_[a-z]+)?$",RegexOptions.IgnoreCase);
+  var used=new Dictionary<string,string>();string model="";
+  string Where(string file){
+   var parts=Path.GetRelativePath(root,file).Split(Path.DirectorySeparatorChar)[..^1].Where(p=>p!="stream").ToArray();
+   return parts.Length==0?"resources":string.Join(" / ",parts.TakeLast(2));
+  }
+  foreach(var file in Directory.EnumerateFiles(root,ped+"^"+it.kind+"_*",new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true})){
+   var name=Path.GetFileNameWithoutExtension(file);
+   if(file.EndsWith(".ydd",StringComparison.OrdinalIgnoreCase)){if(name.Equals(it.name,StringComparison.OrdinalIgnoreCase)&&model=="")model=Where(file);continue;}
+   var match=pattern.Match(name);
+   if(match.Success&&file.EndsWith(".ytd",StringComparison.OrdinalIgnoreCase))used.TryAdd(match.Groups[1].Value.ToLowerInvariant(),Where(file));
+  }
+  return new{root,used=used.OrderBy(x=>x.Key).Select(x=>new{letter=x.Key,where=x.Value}),model};
+ }
+ // Build every file of a FiveM resource. Paths are relative to the resource folder.
+ Dictionary<string,byte[]> Resource(Item it,int variant,int slot,string mode,string resource,byte[] png){
+  static byte[] Text(string s)=>System.Text.Encoding.UTF8.GetBytes(s.ReplaceLineEndings("\r\n")+"\r\n");
+  var files=new Dictionary<string,byte[]>();
+  string design=it.files[variant],steps="1. Put the "+resource+" folder in your server's resources folder. Keep it out of other clothing packs.\n2. Add this line to server.cfg, after your other clothing packs:\n   ensure "+resource+"\n3. Restart the server and FiveM.\n";
+  if(mode=="addon"){
+   int component=Addon.Component(it.kind);
+   if(component<0)throw new Exception("Hats, glasses and other props can only be exported as a replacement for now.");
+   string pack=it.name.Split('^')[0],old=it.name.Split('^')[1];
+   if(!records.TryGetValue(pack,out var record))throw new Exception("The game's clothing record for this item was not found. Use a replacement export.");
+   var match=garment.Match(old);string dlc=Addon.Dlc(it.gender,resource),full=Addon.Ped(it.gender)+"_"+dlc;
+   var ending=Regex.Match(Path.GetFileNameWithoutExtension(design),@"_diff_\d+_[a-z](?<end>_[a-z]+)?$",RegexOptions.IgnoreCase).Groups["end"].Value.ToLowerInvariant();
+   string texture=it.kind+"_diff_000_a"+ending;
+   files["fxmanifest.lua"]=Text($"fx_version 'cerulean'\ngame 'gta5'\n\nfiles {{ '{full}.meta' }}\ndata_file 'SHOP_PED_APPAREL_META_FILE' '{full}.meta'");
+   files[full+".meta"]=Text(Addon.Shop(it.gender,dlc));
+   files["stream/"+full+".ymt"]=Addon.Record(RpfFile.GetFile<YmtFile>(record),it.kind,int.Parse(match.Groups["num"].Value),variant,dlc);
+   files["stream/"+full+"^"+Regex.Replace(old,@"_\d{3,4}(?=_|$)","_000")+".ydd"]=Model(it.path);
+   files["stream/"+full+"^"+texture+".ytd"]=Encode(design,png,texture);
+   files["README.txt"]=Text($"Made with Veyra Studio\nNew clothing item: {it.gender}, component {component}, texture 0.\n\n{steps}\nFind it near the end of the list for component {component}. Other clothing packs may come after it.\nIt has its own files, so it does not replace anything.");
+   return files;
+  }
+  string target=Path.GetFileNameWithoutExtension(it.files[slot]);
+  if(!it.name.StartsWith("mp_",StringComparison.OrdinalIgnoreCase))throw new Exception("FiveM export requires a filename with its original mp_ prefix. Use YTD instead.");
+  files["fxmanifest.lua"]=Text("fx_version 'cerulean'\ngame 'gta5'");
+  files["stream/"+it.name.Split('^')[0]+"^"+target+".ytd"]=Encode(design,png,slot==variant?null:target);
+  // The server may already stream another model in this slot, so ship the one the design was made on.
+  if(mode=="zip")files["stream/"+it.name+".ydd"]=Model(it.path);
+  files["README.txt"]=Text($"Made with Veyra Studio\nReplaces {it.name}, texture {slot} (letter {(char)('A'+slot)}).\n\n{steps}\nIf another pack uses the same texture letter, export to a free letter or as a new clothing item.");
+  return files;
  }
  string Draft(string path)=>Path.Combine(data,(test?"studioTest_":"")+Hash(path)+".png");
  static byte[] Decode(string s)=>Convert.FromBase64String(s[(s.IndexOf(',')+1)..]);
@@ -291,6 +357,17 @@ class Studio : Form {
     });
     Reply(new{gta,warning,remaining=packs.Count,items=library.Skip(start).Select((a,i)=>new{i=i+start,a.name,a.gender,a.kind,a.source,variants=a.files.Select(Path.GetFileNameWithoutExtension)})});return;
    }
+   if(cmd=="server"){
+    if(!test){
+     using var pick=new FolderBrowserDialog{Description="Choose your FiveM server's resources folder",UseDescriptionForTitle=true};
+     if(pick.ShowDialog(this)!=DialogResult.OK){Reply(null);return;}
+     var chosen=pick.SelectedPath;var inner=Path.Combine(chosen,"resources");
+     if(Directory.Exists(inner))chosen=inner;
+     else if(!Path.GetFileName(chosen).Equals("resources",StringComparison.OrdinalIgnoreCase))throw new Exception("Choose the folder named resources in your FiveM server.");
+     File.WriteAllText(ServerFile,chosen);
+    }
+    Reply(Server());return;
+   }
    var it=library[m.GetProperty("i").GetInt32()];var path=it.files[m.GetProperty("v").GetInt32()];
    string draft=Draft(path);
    if(cmd=="project"||cmd=="shot"){
@@ -308,30 +385,50 @@ class Studio : Form {
     draft+=".veyra";
     File.WriteAllBytes(draft+".tmp",bytes);File.Move(draft+".tmp",draft,true);Reply(true);return;
    }
+   if(cmd=="check"){Reply(await Task.Run(()=>ServerCheck(it)));return;}
    if(cmd=="export"){
-    var mode=m.GetProperty("mode").GetString();
-    bool resource=mode is "zip" or "texture";
+    var mode=m.GetProperty("mode").GetString()!;
+    bool resource=mode is "zip" or "texture" or "addon";
+    int source=m.GetProperty("v").GetInt32(),slot=m.TryGetProperty("slot",out var wanted)?wanted.GetInt32():source;
+    if(slot<0||slot>=it.files.Length)throw new Exception("Choose a texture slot from the list.");
+    var folder=m.TryGetProperty("name",out var given)?given.GetString()??"":"veyra_"+it.kind;
+    if(resource&&!resourceName.IsMatch(folder))throw new Exception("Use 3 to 24 lowercase letters, numbers or underscores for the name.");
+    bool install=resource&&m.TryGetProperty("install",out var direct)&&direct.GetBoolean();
     var ext=mode=="png"?"png":resource?"zip":"ytd";
     var name=it.name.Split('^')[0]+"^"+Path.GetFileNameWithoutExtension(path);
-    if(resource&&!name.StartsWith("mp_",StringComparison.OrdinalIgnoreCase))throw new Exception("FiveM export requires a filename with its original mp_ prefix. Use YTD instead.");
+    if(install){
+     var root=Server();if(root=="")throw new Exception("Choose your server's resources folder first.");
+     var home=Path.Combine(root,folder);
+     if(Directory.EnumerateDirectories(root,folder,new EnumerationOptions{RecurseSubdirectories=true,IgnoreInaccessible=true}).Any(d=>!d.Equals(home,StringComparison.OrdinalIgnoreCase)))throw new Exception("Your server already has another folder named "+folder+". Pick a different name.");
+     var mark=Path.Combine(home,"README.txt");
+     if(Directory.Exists(home)&&!(File.Exists(mark)&&File.ReadAllText(mark).StartsWith("Made with Veyra Studio")))throw new Exception("Your server already has a resource named "+folder+". Pick a different name.");
+     var image=Decode(m.GetProperty("png").GetString()!);
+     await Task.Run(()=>{
+      // Build everything first, so a failed export leaves the installed copy alone.
+      var files=Resource(it,source,slot,mode,folder,image);
+      var stream=Path.Combine(home,"stream");
+      if(Directory.Exists(stream))foreach(var old in Directory.GetFiles(stream,"mp_*freemode_01*"))if(!files.ContainsKey("stream/"+Path.GetFileName(old)))File.Delete(old);
+      foreach(var (file,contents) in files){
+       var to=Path.Combine(home,file.Replace('/',Path.DirectorySeparatorChar));
+       Directory.CreateDirectory(Path.GetDirectoryName(to)!);File.WriteAllBytes(to,contents);
+      }
+     });Reply(home);return;
+    }
     var output=Path.Combine(data,"test."+ext);
     if(!test){
-     using var dialog=new SaveFileDialog{FileName=(resource?"veyra_"+it.kind+"_"+it.key[..5].ToLower():name)+"."+ext,Filter=$"{ext.ToUpper()}|*.{ext}",InitialDirectory=desktop};
+     using var dialog=new SaveFileDialog{FileName=(resource?folder:name)+"."+ext,Filter=$"{ext.ToUpper()}|*.{ext}",InitialDirectory=desktop};
      if(dialog.ShowDialog(this)!=DialogResult.OK){Reply(null);return;}
      output=dialog.FileName;
      if(output.StartsWith(gta+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||!Path.GetExtension(output).Equals("."+ext,StringComparison.OrdinalIgnoreCase))throw new Exception("Save outside the game folder with the selected file extension.");
     }
     var png=Decode(m.GetProperty("png").GetString()!);
     await Task.Run(()=>{
-     var bytes=mode=="png"?png:Encode(path,png);
+     var bytes=png;
+     if(mode=="ytd")bytes=Encode(path,png);
      if(resource){
       using var mem=new MemoryStream();
       using(var zip=new ZipArchive(mem,ZipArchiveMode.Create,true)){
-       var root="veyra_"+it.kind+"_"+it.key[..5].ToLower()+"/";
-       using(var sw=new StreamWriter(zip.CreateEntry(root+"fxmanifest.lua").Open()))sw.WriteLine("fx_version 'cerulean'\ngame 'gta5'");
-       using(var stream=zip.CreateEntry(root+"stream/"+name+".ytd").Open())stream.Write(bytes);
-       // The server may already stream another model in this slot, so ship the one the design was made on.
-       if(mode=="zip")using(var stream=zip.CreateEntry(root+"stream/"+it.name+".ydd").Open())stream.Write(Model(it.path));
+       foreach(var (file,contents) in Resource(it,source,slot,mode,folder,png)){using var stream=zip.CreateEntry(folder+"/"+file).Open();stream.Write(contents);}
       }
       bytes=mem.ToArray();
      }
@@ -345,8 +442,8 @@ class Studio : Form {
      if(File.Exists(prior+".verya"))File.Copy(prior+".verya",draft+".veyra");
      else if(File.Exists(prior))File.Copy(prior,draft);
     }
-    Reply(await Task.Run(()=>new{baseImage=Picture(path),layers=File.Exists(draft+".veyra")?File.ReadAllText(draft+".veyra"):null,paint=File.Exists(draft)?"data:image/png;base64,"+Convert.ToBase64String(File.ReadAllBytes(draft)):null}));return;}
-   if(cmd=="thumb"){Reply(await Task.Run(()=>Picture(path,128)));return;}
+    Reply(await Task.Run(()=>new{baseImage=Picture(it.path,path),layers=File.Exists(draft+".veyra")?File.ReadAllText(draft+".veyra"):null,paint=File.Exists(draft)?"data:image/png;base64,"+Convert.ToBase64String(File.ReadAllBytes(draft)):null}));return;}
+   if(cmd=="thumb"){Reply(await Task.Run(()=>Picture(it.path,path,128)));return;}
    Reply(null,"Unknown command");
   }catch(Exception ex){if(test)File.AppendAllText(LogFile,ex.ToString());Reply(null,ex.Message);}
   finally{gate.Release();}

@@ -51,14 +51,23 @@ Undo history lasts for the current editing session on that texture.
 Exports are HD. Small GTA textures are enlarged to about 2048 pixels, so logos
 and text stay sharp. Use logos that are at least 1000 pixels wide. Brush strokes
 saved in versions before 1.0.3 keep their old, softer resolution.
+Some shirts store palette numbers in their transparency, and the game recolors
+them for each texture slot. Veyra makes those shirts solid, so the colors in
+game match the preview.
 Export PNG for a flattened image. Export YTD for a compressed DXT5 texture with
-mipmaps. The FiveM ZIP
-replaces an existing slot for all server players. It creates no new ID.
-It includes the clothing model, because another clothing pack on the server may
-use a different model in the same slot. That would put the artwork in the wrong
-place. Every texture in the slot then uses this model. Start the resource after
-other clothing packs. Texture only leaves the server's current model in place.
-Extract the resource and ensure its folder name. Avoid duplicate replacements.
+mipmaps.
+
+FIVEM EXPORT
+New clothing item adds the design to the clothing menu with its own files. It
+replaces nothing, so it cannot clash with another pack. Look for it near the
+end of the list in game. Hats, glasses and other props cannot use it yet.
+Replace GTA clothing swaps one texture of the item for everyone. Pick the slot
+in the list. Leave the model included unless your server uses GTA's own.
+Choose server and pick your resources folder. Veyra then shows which slots
+other packs already use. Install to server writes the resource there. It never
+changes server.cfg or replaces a resource that Veyra did not make.
+Put the resource folder straight in resources, not inside another clothing
+pack. Add ensure and its name to server.cfg after other clothing packs.
 Check in game. Preview lighting, UV seams, shared materials and transparency
 may differ. The preview uses the first drawable and diffuse texture without
 a character body. Only distribute work you have permission to share.

@@ -116,7 +116,7 @@ async function load(a,v){
   $('dims').textContent=flat.width+' × '+flat.height+(hd()>1?'  ·  Exports '+flat.width*hd()+' × '+flat.height*hd():'')
   undo=[];redo=[];zoom=scale=1;panX=panY=pitch=yaw=0;fit();composite()
   $('saved').textContent=(result.paint||result.layers)?'Saved locally':'Original texture'
-  try{parts=await api('mesh',o);setupPreview();object=model(parts,live);object.tex.anisotropy=gl.capabilities.getMaxAnisotropy();scene.add(object.group);composite();guides();$('badge').textContent='3D'}catch(e){parts=[];$('badge').textContent='3D unavailable';fail(e)}
+  try{live.hidden=false;parts=await api('mesh',o);setupPreview();object=model(parts,live);object.tex.anisotropy=gl.capabilities.getMaxAnisotropy();scene.add(object.group);composite();guides();$('badge').textContent='3D'}catch(e){parts=[];live.hidden=true;$('badge').textContent='3D unavailable';fail(e)}
   ready=true;$('wait').hidden=true;pick('move');if(cur()&&cur().x<flat.width/2&&item.kind==='jbib')$('back').click()
  }catch(e){$('wait').textContent=e.message;fail(e)}finally{loading=false;$('variant').disabled=false}
 }
@@ -129,7 +129,66 @@ async function save(){
  if(s===stamp){dirty=false;$('saved').textContent='Saved locally'}
 }
 $('save').onclick=()=>save().catch(fail)
-$('export').onclick=()=>{if(ready&&!drag){composite();$('exports').showModal()}}
+let server=null
+const how=()=>document.querySelector('[name=how]:checked').value
+const exportNames=JSON.parse(localStorage.exportNames||'{}')
+function slotLetter(i){return (item.variants[i].match(/_diff_\d+_(\w)/)?.[1]||String.fromCharCode(97+i)).toLowerCase()}
+// Logos drawn from fewer pixels than the export gives them will look soft in game.
+function softArtwork(){const k=hd();return layers.filter(l=>l.visible&&l.type==='logo'&&l.img.width<l.w*k*.75)}
+function exportState(){
+ const addon=how()==='addon',i=$('slot').selectedIndex,taken=server?.used.find(u=>u.letter===slotLetter(i)),notes=[]
+ $('slotRow').hidden=addon
+ $('serverState').textContent=server?.root?'Server: '+server.root:'Check your server for clashes'
+ $('serverState').title=server?.root||''
+ $('serverPick').textContent=server?.root?'Change':'Choose server'
+ $('exportInstall').disabled=!server?.root
+ let clash=false
+ if(!addon&&taken){clash=true;notes.push('Texture '+slotLetter(i).toUpperCase()+' is already used by '+taken.where+'. The two would clash. Pick a free slot.')}
+ if(!addon&&$('withModel').checked&&server?.model){clash=true;notes.push('This clothing model is already on your server in '+server.model+'.')}
+ const soft=softArtwork();if(soft.length){clash=true;notes.push('"'+(soft[0].label||soft[0].name)+'" is a small image and may look soft. Use a bigger one if you can.')}
+ if(!notes.length)notes.push(addon?'In game, look near the end of the '+names[item.kind].toLowerCase()+' list.':'In game, pick texture '+i+' of this item. Counting starts at 0.')
+ $('exportNote').textContent=notes.join('\n');$('exportNote').classList.toggle('warn',clash)
+}
+async function serverCheck(){
+ const target=item;$('serverState').textContent='Checking your server…'
+ const result=await api('check',{i:target.i,v:variant});if(item!==target)return
+ server=result
+ ;[...$('slot').options].forEach((o,i)=>{const u=server.used.find(u=>u.letter===slotLetter(i));o.textContent='Texture '+slotLetter(i).toUpperCase()+(u?'  ·  used by '+u.where:server.root?'  ·  free':'')})
+ // Start on the design's own slot, or the first free one when that would clash.
+ const taken=i=>server.used.some(u=>u.letter===slotLetter(i))
+ if(taken($('slot').selectedIndex)){const free=item.variants.findIndex((_,i)=>!taken(i));if(free>=0)$('slot').selectedIndex=free}
+ exportState()
+}
+async function openExport(){
+ if(!ready||drag)return
+ composite();server=null
+ const prop=item.kind.startsWith('p_')
+ $('exportKinds').querySelector('[value=addon]').disabled=prop
+ $('exportKinds').querySelector(prop?'[value=zip]':'[value=addon]').checked=true
+ $('slot').replaceChildren(...item.variants.map((_,i)=>new Option('Texture '+slotLetter(i).toUpperCase(),i)));$('slot').selectedIndex=variant
+ $('resName').value=exportNames[item.name]||'veyra_'+names[item.kind].toLowerCase()
+ exportState();$('exports').showModal();await serverCheck()
+}
+$('export').onclick=()=>openExport().catch(fail)
+$('exportKinds').onchange=$('slot').onchange=$('withModel').onchange=exportState
+$('resName').oninput=()=>{$('resName').value=$('resName').value.toLowerCase().replace(/[\s-]+/g,'_').replace(/[^a-z0-9_]/g,'')}
+$('serverPick').onclick=async()=>{try{if(await api('server'))await serverCheck()}catch(e){fail(e);exportState()}}
+async function exportResource(install){
+ const name=$('resName').value
+ if(!/^[a-z][a-z0-9_]{2,23}$/.test(name)){$('exportNote').textContent='Give it a name with 3 to 24 letters, numbers or underscores. Start with a letter.';$('exportNote').classList.add('warn');$('resName').focus();return}
+ const mode=how()==='addon'?'addon':$('withModel').checked?'zip':'texture',slot=$('slot').selectedIndex
+ for(const b of ['exportZip','exportInstall'])$(b).disabled=true
+ $('exportNote').classList.remove('warn');$('exportNote').textContent='Exporting…'
+ try{
+  const result=await api('export',{mode,i:item.i,v:variant,slot,name,install,png:exportImage().toDataURL()})
+  if(!result)return exportState()
+  exportNames[item.name]=name;localStorage.exportNames=JSON.stringify(exportNames)
+  $('exportNote').textContent=(install?'Installed in '+result:'Saved '+result)+'\nAdd this to server.cfg after your other clothing packs, then restart the server and FiveM:\nensure '+name
+  return result
+ }catch(e){$('exportNote').textContent=e.message;$('exportNote').classList.add('warn');if(test)throw e}
+ finally{$('exportZip').disabled=false;$('exportInstall').disabled=!server?.root}
+}
+$('exportZip').onclick=()=>exportResource(false);$('exportInstall').onclick=()=>exportResource(true)
 for(let b of document.querySelectorAll('[data-mode]'))b.onclick=async()=>{$('exports').close();try{let result=await api('export',{mode:b.dataset.mode,i:item.i,v:variant,png:exportImage().toDataURL()});if(result)toast('Saved '+result)}catch(e){fail(e)}}
 $('folder').onclick=async()=>{if(dirty)await save();await api('folder')}
 function zoomBy(f){zoom=Math.min(8,Math.max(.5,zoom*f));fit()}
@@ -195,7 +254,7 @@ function renderLayer(c,l){
  c.restore()
 }
 // Keep GPU texture dimensions constant for the lifetime of each garment.
-const live=canvas(),liveCtx=live.getContext('2d')
+const live=$('sharp'),liveCtx=live.getContext('2d')
 let pendingFrame=0
 function setupPreview(){
  const k=Math.min(hd(),2048/Math.max(flat.width,flat.height))
@@ -593,10 +652,21 @@ async function selfTest(){
  await save();let result=await api('texture',{i:item.i,v:0});let data=await restore(JSON.parse(result.layers))
  verify(data.length===1&&data[0].angle===-6&&data[0].img.width===cur().img.width,'draft')
  {const k=hd(),big=exportImage();verify(k>1&&big.width===flat.width*k&&live.width===big.width,'HD export size')
+ const px=big.getContext('2d').getImageData(0,0,big.width,big.height).data;let clear=0;for(let j=3;j<px.length;j+=4)if(px[j]!==255)clear++
+ verify(!clear,'palette alpha left in '+clear+' pixels');await api('test',{s:'SOLID COLOURS OK'})
  await api('export',{mode:'zip',i:item.i,v:0,png:big.toDataURL()})
  pick('brush');at(flat,14,2);const s=cur();verify(Math.abs(s.img.width-s.w*k)<.01&&s.w<flat.width/2,'HD brush');$('undo').click();pick('move')
  await api('test',{s:'HD EXPORT AND BRUSH OK'})}
- $('exports').showModal();verify($('exports').scrollWidth<=$('exports').clientWidth,'export dialog overflow');await api('test',{s:'EXPORT DIALOG OK'});$('exports').close()
+ await openExport()
+ verify(server.root&&server.used.some(u=>u.letter==='a')&&how()==='addon','server check')
+ $('exportKinds').querySelector('[value=zip]').click();verify($('slot').selectedIndex>0&&!server.used.some(u=>u.letter===slotLetter($('slot').selectedIndex)),'free slot')
+ $('slot').selectedIndex=0;exportState();verify($('exportNote').classList.contains('warn'),'clash warning')
+ verify($('exports').scrollWidth<=$('exports').clientWidth&&$('exports').scrollHeight<=$('exports').clientHeight+1,'export dialog overflow');await api('test',{s:'EXPORT DIALOG CLASH OK'})
+ $('slot').selectedIndex=9;await exportResource(false);await api('test',{s:'SLOT J EXPORT OK'})
+ $('exportKinds').querySelector('[value=addon]').click();$('resName').value='My Test-Shirt!';$('resName').oninput();verify($('resName').value==='my_test_shirt','name cleanup')
+ await exportResource(true);await exportResource(true);await exportResource(false);await api('test',{s:'EXPORT ADDON AND INSTALL OK'})
+ let refused='';try{$('resName').value='someone_else';await exportResource(true)}catch(e){refused=e.message};verify(/already has/.test(refused),'overwrote another resource')
+ $('exports').close()
  $('copy').click();$('layers').querySelector('.deleteLayer').click()
  verify(layers.length===1,'layer row delete')
  $('undo').click();verify(layers.length===2,'restore deleted')

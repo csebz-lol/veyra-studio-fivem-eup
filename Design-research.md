@@ -15,3 +15,10 @@ The most useful Photoshop workflow for EUP is trying several uniform designs wit
 1. Linked layer groups would let you resize a badge, rank and name together. Test that undo restores the entire group and that text remains editable.
 2. A projected decal tool could place artwork across UV seams. Test it on a shoulder seam and verify that the design does not bleed onto the back.
 3. An export check could flag shared texture areas and show which FiveM clothing slot will change before writing the file.
+
+## Export research, December 2026
+
+- [grzyClothTool](https://forum.cfx.re/t/grzyclothtool-create-and-manage-gta5-addon-clothing-packs/5219884) builds addon packs. Addon items have their own files, so Veyra now exports a new clothing item by default.
+- The [addon clothing guide](https://forum.cfx.re/t/how-to-stream-clothes-and-props-as-addons-for-mp-freemode-models/3345474) describes the ymt, meta and manifest files. Veyra copies the item's own settings from the game's record.
+- Some shaders use diffuse alpha as a palette index. Veyra makes those textures solid, otherwise the game recolors them per slot.
+- Still open: addon props, items with moving cloth, and several designs in one pack.
