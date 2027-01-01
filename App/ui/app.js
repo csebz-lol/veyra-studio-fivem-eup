@@ -137,6 +137,10 @@ function slotLetter(i){return (item.variants[i].match(/_diff_\d+_(\w)/)?.[1]||St
 function softArtwork(){const k=hd();return layers.filter(l=>l.visible&&l.type==='logo'&&l.img.width<l.w*k*.75)}
 function exportState(){
  const addon=how()==='addon',i=$('slot').selectedIndex,taken=server?.used.find(u=>u.letter===slotLetter(i)),notes=[]
+ const eup=$('eupTarget').checked
+ $('eupHint').textContent=eup?'Uses data/ and stream/ inside eup-stream. Only ensure eup-stream.':'Exports a separate FiveM resource.'
+ $('exportInstall').textContent=eup?'Install to eup-stream':'Install to server'
+ $('eupImport').hidden=!server?.eup
  $('slotRow').hidden=addon
  $('serverState').textContent=server?.root?'Server: '+server.root:'Check your server for clashes'
  $('serverState').title=server?.root||''
@@ -153,6 +157,8 @@ async function serverCheck(){
  const target=item;$('serverState').textContent='Checking your server…'
  const result=await api('check',{i:target.i,v:variant});if(item!==target)return
  server=result
+ $('eupTarget').checked=!!result.eup && !test && localStorage.veyraShared!=='off'
+ $('eupTarget').disabled=!result.eup
  ;[...$('slot').options].forEach((o,i)=>{const u=server.used.find(u=>u.letter===slotLetter(i));o.textContent='Texture '+slotLetter(i).toUpperCase()+(u?'  ·  used by '+u.where:server.root?'  ·  free':'')})
  // Start on the design's own slot, or the first free one when that would clash.
  const taken=i=>server.used.some(u=>u.letter===slotLetter(i))
@@ -173,17 +179,29 @@ $('export').onclick=()=>openExport().catch(fail)
 $('exportKinds').onchange=$('slot').onchange=$('withModel').onchange=exportState
 $('resName').oninput=()=>{$('resName').value=$('resName').value.toLowerCase().replace(/[\s-]+/g,'_').replace(/[^a-z0-9_]/g,'')}
 $('serverPick').onclick=async()=>{try{if(await api('server'))await serverCheck()}catch(e){fail(e);exportState()}}
+$('eupTarget').onchange=()=>{localStorage.veyraShared=$('eupTarget').checked?'on':'off';exportState()}
+async function addExisting(folder){
+ const note=$('exportNote')
+ try{
+  const path=await api('importEup',{folder})
+  if(path){await serverCheck();note.classList.remove('warn');note.textContent='Clothing installed in '+path+'\nRestart eup-stream and reconnect.'}
+ }catch(e){note.textContent=e.message;note.classList.add('warn')}
+}
+$('eupZip').onclick=()=>addExisting(false)
+$('eupFolder').onclick=()=>addExisting(true)
 async function exportResource(install){
+ const eup=$('eupTarget').checked && !!server?.eup
+
  const name=$('resName').value
  if(!/^[a-z][a-z0-9_]{2,23}$/.test(name)){$('exportNote').textContent='Give it a name with 3 to 24 letters, numbers or underscores. Start with a letter.';$('exportNote').classList.add('warn');$('resName').focus();return}
  const mode=how()==='addon'?'addon':$('withModel').checked?'zip':'texture',slot=$('slot').selectedIndex
  for(const b of ['exportZip','exportInstall'])$(b).disabled=true
  $('exportNote').classList.remove('warn');$('exportNote').textContent='Exporting…'
  try{
-  const result=await api('export',{mode,i:item.i,v:variant,slot,name,install,png:exportImage().toDataURL()})
+  const result=await api('export',{mode,i:item.i,v:variant,slot,name,install,eup,png:exportImage().toDataURL()})
   if(!result)return exportState()
   exportNames[item.name]=name;localStorage.exportNames=JSON.stringify(exportNames)
-  $('exportNote').textContent=(install?'Installed in '+result:'Saved '+result)+'\nAdd this to server.cfg after your other clothing packs, then restart the server and FiveM:\nensure '+name
+  $('exportNote').textContent=(install?'Installed in '+result:'Saved '+result)+(eup?'\n'+(install?'':'Merge resources with the selected server. ')+'Keep ensure eup-stream. Restart the server and reconnect.':'\nAdd this to server.cfg after your other clothing packs, then restart the server and FiveM:\nensure '+name)
   return result
  }catch(e){$('exportNote').textContent=e.message;$('exportNote').classList.add('warn');if(test)throw e}
  finally{$('exportZip').disabled=false;$('exportInstall').disabled=!server?.root}

@@ -260,7 +260,7 @@ class Studio : Form {
    var match=pattern.Match(name);
    if(match.Success&&file.EndsWith(".ytd",StringComparison.OrdinalIgnoreCase))used.TryAdd(match.Groups[1].Value.ToLowerInvariant(),Where(file));
   }
-  return new{root,used=used.OrderBy(x=>x.Key).Select(x=>new{letter=x.Key,where=x.Value}),model};
+  return new{root,eup=File.Exists(Path.Combine(root,"eup-stream","fxmanifest.lua")),used=used.OrderBy(x=>x.Key).Select(x=>new{letter=x.Key,where=x.Value}),model};
  }
  // Build every file of a FiveM resource. Paths are relative to the resource folder.
  Dictionary<string,byte[]> Resource(Item it,int variant,int slot,string mode,string resource,byte[] png){
@@ -363,10 +363,28 @@ class Studio : Form {
      if(pick.ShowDialog(this)!=DialogResult.OK){Reply(null);return;}
      var chosen=pick.SelectedPath;var inner=Path.Combine(chosen,"resources");
      if(Directory.Exists(inner))chosen=inner;
+     else if(Path.GetFileName(chosen).Equals("eup-stream",StringComparison.OrdinalIgnoreCase))chosen=Path.GetDirectoryName(chosen)!;
      else if(!Path.GetFileName(chosen).Equals("resources",StringComparison.OrdinalIgnoreCase))throw new Exception("Choose the folder named resources in your FiveM server.");
      File.WriteAllText(ServerFile,chosen);
     }
     Reply(Server());return;
+   }
+   if(cmd=="importEup"&&!test){
+    var home=Eup.Home(Server());
+    string sourcePath;
+    if(m.GetProperty("folder").GetBoolean()){
+     using var pick=new FolderBrowserDialog{Description="Choose a ready-made clothing pack",UseDescriptionForTitle=true};
+     if(pick.ShowDialog(this)!=DialogResult.OK){Reply(null);return;}
+     sourcePath=pick.SelectedPath;
+    }else{
+     using var pick=new OpenFileDialog{Title="Add clothing to eup-stream",Filter="Clothing ZIP|*.zip"};
+     if(pick.ShowDialog(this)!=DialogResult.OK){Reply(null);return;}
+     sourcePath=pick.FileName;
+    }
+    var group=Regex.Replace(Path.GetFileNameWithoutExtension(sourcePath).ToLowerInvariant(),"[^a-z0-9_]","_");
+    var plan=await Task.Run(()=>Eup.Plan(home,group,Eup.ReadPack(sourcePath),true));
+    await Task.Run(()=>Eup.Install(home,plan,data));
+    Reply(home);return;
    }
    var it=library[m.GetProperty("i").GetInt32()];var path=it.files[m.GetProperty("v").GetInt32()];
    string draft=Draft(path);
@@ -396,6 +414,22 @@ class Studio : Form {
     bool install=resource&&m.TryGetProperty("install",out var direct)&&direct.GetBoolean();
     var ext=mode=="png"?"png":resource?"zip":"ytd";
     var name=it.name.Split('^')[0]+"^"+Path.GetFileNameWithoutExtension(path);
+    if(resource&&m.TryGetProperty("eup",out var shared)&&shared.GetBoolean()){
+     var destination=Eup.Home(Server());
+     string? zipPath=null;
+     if(!install){
+      using var pick=new SaveFileDialog{FileName="Veyra-EUP-"+folder+".zip",Filter="FiveM ZIP|*.zip",InitialDirectory=desktop};
+      if(pick.ShowDialog(this)!=DialogResult.OK){Reply(null);return;}
+      zipPath=pick.FileName;
+      if(!zipPath.EndsWith(".zip",StringComparison.OrdinalIgnoreCase)||zipPath.StartsWith(gta+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||zipPath.StartsWith(destination+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new Exception("Save the ZIP outside GTA V and eup-stream.");
+     }
+     var pixels=Decode(m.GetProperty("png").GetString()!);
+     await Task.Run(()=>{
+      var plan=Eup.Plan(destination,folder,Resource(it,source,slot,mode,folder,pixels));
+      if(zipPath==null)Eup.Install(destination,plan,data);else Eup.WriteZip(zipPath,plan);
+     });
+     Reply(zipPath??destination);return;
+    }
     if(install){
      var root=Server();if(root=="")throw new Exception("Choose your server's resources folder first.");
      var home=Path.Combine(root,folder);

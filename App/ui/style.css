@@ -19,3 +19,9 @@ body{font-family:'Segoe UI Variable','Segoe UI',sans-serif;--left:clamp(235px,18
 #multiPanel .row{flex-wrap:wrap}
 #multiPanel button,#selectAllArt{background:#263641;color:#a0e6ff;border-radius:7px;padding:7px}
 #multiPanel button:last-child{color:#ffa3a3;background:#39252e}
+
+#exports{width:min(510px,94vw);max-height:92vh;overflow:auto}
+#eupTools{background:#121920;border:1px solid var(--line);border-radius:8px;margin-top:12px;padding:10px 12px}
+#eupTools small{display:block;color:var(--muted);margin:5px 0 0 22px}
+#eupImport[hidden]{display:none!important}
+#eupImport{color:var(--muted);font-size:12px}

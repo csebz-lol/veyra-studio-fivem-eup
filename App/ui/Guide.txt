@@ -112,3 +112,11 @@ Shift-click a row to select a range. Ctrl+A selects visible unlocked artwork.
 Drag on the model or canvas, scale with corners, or rotate with the handle.
 Use arrows to nudge, Ctrl+D to duplicate, Ctrl+C and Ctrl+V to copy and paste.
 Delete removes selected layers. Ctrl+Z undoes one group action. Esc deselects.
+
+SHARED EUP-STREAM
+Open a garment and choose Export. Select your server's resources or eup-stream folder.
+Use shared eup-stream is enabled by default when the resource is present.
+Install to eup-stream adds the new files, preserves existing registrations and backs up changed files in %LOCALAPPDATA%\Veyra EUP Studio\EUP backups.
+Save ZIP creates a patch for that copy of the server. Use the latest server manifest before each export and install each patch before making the next one.
+To install an existing Veyra pack, use From ZIP or From folder. Only clothing files and shop metadata are imported. Keep any gameplay or spawn scripts separately.
+Do not start a second copy of the same pack. Keep ensure eup-stream. Restart FiveM and the server.
